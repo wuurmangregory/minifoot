@@ -106,7 +106,7 @@ ul.rank li:last-child{border:0}
 </div>
 <div class="card">
 <h2 style="font-size:24px">Classement des votes</h2>
-<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne ne connaît reçoit la moyenne du groupe.</p>
+<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
 </section>
@@ -193,16 +193,20 @@ function show(j){
  if(!nv){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
  $("cnt").textContent=nv+" votant"+(nv>1?"s":"")+" : "+j.voters.join(", ");
  const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]:null;
- const known=P.map(raw).filter(v=>v!==null),mean=known.length?known.reduce((a,b)=>a+b,0)/known.length:5.5;
- const avg=p=>raw(p)??mean,nb=p=>(j.cnt&&j.cnt[p])||0;
- const ranked=[...P].sort((a,b)=>avg(b)-avg(a));
- $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${avg(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}</span></li>`).join("");
- const s=ranked.map(avg),half=Math.floor(N/2),total=s.reduce((a,b)=>a+b,0);let best=null;
- for(let m=1;m<(1<<N);m+=2){let c=0,sum=0;for(let i=0;i<N;i++)if(m>>i&1){c++;sum+=s[i]}
-  if(c!==half)continue;const d=Math.abs(total-2*sum);if(!best||d<best.d)best={m,d,sum}}
- const A=ranked.filter((_,i)=>best.m>>i&1),B=ranked.filter((_,i)=>!(best.m>>i&1));
+ const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
+ const ranked=[...P].filter(known).sort((a,b)=>raw(b)-raw(a)),unr=P.filter(p=>!known(p));
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${raw(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}</span></li>`).join("")
+  +unr.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté</span></li>`).join("");
+ // Les joueurs notés sont équilibrés sur leurs points ; ceux que personne n'a notés
+ // ne reçoivent aucun point et sont répartis à parts égales entre les deux équipes.
+ const all=[...ranked,...unr],s=all.map(sc),isU=all.map(p=>!known(p)),half=Math.floor(N/2),total=s.reduce((a,b)=>a+b,0);
+ const u=unr.length,uLo=Math.floor(u/2),uHi=Math.ceil(u/2);let best=null;
+ for(let m=1;m<(1<<N);m+=2){let c=0,cu=0,sum=0;for(let i=0;i<N;i++)if(m>>i&1){c++;sum+=s[i];if(isU[i])cu++}
+  if(c!==half||cu<uLo||cu>uHi)continue;const d=Math.abs(total-2*sum);if(!best||d<best.d)best={m,d,sum}}
+ const A=all.filter((_,i)=>best.m>>i&1),B=all.filter((_,i)=>!(best.m>>i&1));
  const sa=best.sum,sb=total-best.sum;
- const col=(t,c,arr,sc)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${sc.toFixed(1)} pts</p><ul>${arr.map(p=>`<li>${esc(p)}<span>${avg(p).toFixed(1)}</span></li>`).join("")}</ul></div>`;
+ const nu=arr=>arr.filter(p=>!known(p)).length;
+ const col=(t,c,arr,tot)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${tot.toFixed(1)} pts${nu(arr)?" + "+nu(arr)+" non noté"+(nu(arr)>1?"s":""):""}</p><ul>${arr.map(p=>`<li>${esc(p)}<span>${known(p)?raw(p).toFixed(1):"non noté"}</span></li>`).join("")}</ul></div>`;
  $("teams").innerHTML=col("Équipe verte","var(--a)",A,sa)+col("Équipe bleue","var(--b)",B,sb);
  lastRes="⚽ *Mini-foot – "+LABEL+"*\n_Équipes d'après "+nv+" vote"+(nv>1?"s":"")+"_\n\n🟢 *Verte* ("+sa.toFixed(1)+") : "+A.join(", ")+"\n🔵 *Bleue* ("+sb.toFixed(1)+") : "+B.join(", ");
  $("copyr").disabled=false;

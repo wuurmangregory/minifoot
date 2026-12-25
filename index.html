@@ -56,6 +56,13 @@ ol.rank li:first-child .n{background:var(--acc);color:#10201a}
 .team ul{margin:10px 0 0;padding:0;list-style:none}
 .team li{padding:6px 0;border-top:1px solid rgba(255,255,255,.25);font-weight:600;display:flex;justify-content:space-between}
 .team li span{opacity:.8;font-weight:400}
+ul.rank{list-style:none;margin:0;padding:0}
+ul.rank li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);color:var(--mute)}
+ul.rank li:last-child{border:0}
+.hd{width:32px;height:44px;flex:none;display:grid;place-items:center;color:var(--mute);font-size:22px;cursor:grab;touch-action:none;user-select:none}
+.unk{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--mute);font-size:13px;cursor:pointer}
+.ghost{opacity:.35}
+.chosen{background:var(--bg);border-radius:10px}
 </style>
 <header><div class="in">
 <h1 id="ttl">Mini-foot</h1>
@@ -71,13 +78,17 @@ ol.rank li:first-child .n{background:var(--acc);color:#10201a}
 <p class="hint">Ton nom sert seulement à compter un vote par personne. Ton classement n'est montré à personne.</p>
 </div>
 <div class="card">
-<label>Touche les joueurs dans l'ordre, du meilleur au moins bon</label>
-<div class="pool" id="pool"></div>
+<label>Ton classement, du meilleur au moins bon</label>
+<p class="hint" style="margin:0 0 8px">Fais glisser les joueurs par la poignée ⠿, ou utilise ▲ ▼. Si tu ne connais pas assez un joueur, touche « Je ne connais pas ».</p>
+<ol class="rank" id="rank"></ol>
+</div>
+<div class="card" id="unkc" hidden>
+<label>Pas assez connus</label>
+<p class="hint" style="margin:0 0 8px">Ces joueurs ne comptent pas dans ton vote.</p>
+<ul class="rank" id="unk"></ul>
 </div>
 <div class="card">
-<label>Ton classement</label>
-<ol class="rank" id="rank"></ol>
-<div class="row"><button class="btn alt" id="reset" type="button">Recommencer</button></div>
+<div class="row" style="margin:0"><button class="btn alt" id="reset" type="button">Remettre à zéro</button></div>
 </div>
 <div class="card">
 <button class="btn go" id="send" type="button" disabled>Envoyer mon vote</button>
@@ -95,12 +106,13 @@ ol.rank li:first-child .n{background:var(--acc);color:#10201a}
 </div>
 <div class="card">
 <h2 style="font-size:24px">Classement des votes</h2>
-<p class="hint">10 points pour un 1er, 1 point pour un 10ᵉ, moyenne sur tous les votants.</p>
+<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne ne connaît reçoit la moyenne du groupe.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
 </section>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
 <script>
 {
 // ---- Réglages du match ----
@@ -114,34 +126,48 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const N=P.length;
 $("ttl").textContent="Mini-foot · "+LABEL;
-$("sub").textContent="Classe les "+N+" joueurs, les équipes se font toutes seules.";
-let order=[],sent=false;
-try{const s=JSON.parse(localStorage.getItem("mf-order-"+KEY)||"[]");if(Array.isArray(s))order=s.filter(p=>P.includes(p))}catch(e){}
+$("sub").textContent="Classe les joueurs, les équipes se font toutes seules.";
+let order=[...P],unk=[],sent=false;
+try{const s=JSON.parse(localStorage.getItem("mf-v2-"+KEY)||"null");if(s&&Array.isArray(s.order)){const o=s.order.filter(p=>P.includes(p)),u=(s.unk||[]).filter(p=>P.includes(p)&&!o.includes(p));order=[...o,...P.filter(p=>!o.includes(p)&&!u.includes(p))];unk=u}}catch(e){}
 try{$("voter").value=localStorage.getItem("mf-voter")||"";sent=localStorage.getItem("mf-sent-"+KEY)==="1"}catch(e){}
 const clean=s=>s.replace(/[,\n\r]/g," ").trim().slice(0,30);
-function save(){try{localStorage.setItem("mf-order-"+KEY,JSON.stringify(order));localStorage.setItem("mf-voter",$("voter").value)}catch(e){}}
-
+function save(){try{localStorage.setItem("mf-v2-"+KEY,JSON.stringify({order,unk}));localStorage.setItem("mf-voter",$("voter").value)}catch(e){}}
+// Les joueurs classés sont répartis sur 10 places pour que le barème reste de 10 à 1,
+// même si le votant ne connaît pas tout le monde. Les places vides valent "?".
+function padded(){
+ const k=order.length,out=Array(N).fill("?");
+ if(k===1)out[Math.floor((N-1)/2)]=order[0];
+ else order.forEach((p,i)=>{out[Math.round(i*(N-1)/(k-1))]=p});
+ return out;
+}
 function draw(){
- $("pool").innerHTML=P.map(p=>`<button type="button" data-p="${esc(p)}" ${order.includes(p)?"disabled":""}>${esc(p)}</button>`).join("");
- $("rank").innerHTML=P.map((_,i)=>{const p=order[i];return p?`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><button class="ic" type="button" data-up="${i}" aria-label="Monter ${esc(p)}" ${i?"":"disabled"}>▲</button><button class="ic" type="button" data-rm="${i}" aria-label="Retirer ${esc(p)}">✕</button></li>`:`<li class="empty"><span class="n">${i+1}</span><span class="nm">—</span></li>`}).join("");
- const ok=order.length===N&&clean($("voter").value).length>0;
+ $("rank").innerHTML=order.map((p,i)=>`<li data-p="${esc(p)}"><span class="hd" aria-hidden="true">⠿</span><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><button class="ic" type="button" data-up="${i}" aria-label="Monter ${esc(p)}" ${i?"":"disabled"}>▲</button><button class="ic" type="button" data-dn="${i}" aria-label="Descendre ${esc(p)}" ${i<order.length-1?"":"disabled"}>▼</button><button class="unk" type="button" data-unk="${i}">Je ne connais pas</button></li>`).join("");
+ $("unkc").hidden=!unk.length;
+ $("unk").innerHTML=unk.map((p,i)=>`<li><span class="nm">${esc(p)}</span><button class="unk" type="button" data-back="${i}">Remettre</button></li>`).join("");
+ const named=clean($("voter").value).length>0,ok=named&&order.length>=2;
  $("send").disabled=!ok||!API;
  const m=$("vmsg");m.className="msg";
  if(!API)m.textContent="Le vote n'est pas encore ouvert.";
- else if(ok)m.textContent=sent?"Tu as déjà voté. Si tu renvoies, ton nouveau vote remplace l'ancien.":"C'est prêt, tu peux envoyer.";
- else m.textContent=(!clean($("voter").value)?"Il te manque ton nom. ":"")+(order.length<N?"Encore "+(N-order.length)+" joueur(s) à classer.":"");
+ else if(!named)m.textContent="Il te manque ton nom.";
+ else if(order.length<2)m.textContent="Classe au moins 2 joueurs.";
+ else m.textContent=sent?"Tu as déjà voté. Si tu renvoies, ton nouveau vote remplace l'ancien.":"C'est prêt : vérifie ton ordre, puis envoie.";
  save();
 }
-$("pool").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(b&&!order.includes(b.dataset.p)){order.push(b.dataset.p);draw()}});
-$("rank").addEventListener("click",e=>{const u=e.target.closest("[data-up]"),r=e.target.closest("[data-rm]");
+$("rank").addEventListener("click",e=>{
+ const u=e.target.closest("[data-up]"),d=e.target.closest("[data-dn]"),x=e.target.closest("[data-unk]");
  if(u){const i=+u.dataset.up;[order[i-1],order[i]]=[order[i],order[i-1]];draw()}
- if(r){order.splice(+r.dataset.rm,1);draw()}});
-$("reset").addEventListener("click",()=>{order=[];draw()});
+ if(d){const i=+d.dataset.dn;[order[i+1],order[i]]=[order[i],order[i+1]];draw()}
+ if(x){unk.push(...order.splice(+x.dataset.unk,1));draw()}
+});
+$("unk").addEventListener("click",e=>{const b=e.target.closest("[data-back]");if(b){order.push(...unk.splice(+b.dataset.back,1));draw()}});
+$("reset").addEventListener("click",()=>{order=[...P];unk=[];draw()});
 $("voter").addEventListener("input",draw);
+if(window.Sortable)Sortable.create($("rank"),{handle:".hd",animation:150,ghostClass:"ghost",chosenClass:"chosen",
+ onEnd(){order=[...$("rank").children].map(li=>li.dataset.p);draw()}});
 $("send").addEventListener("click",async()=>{
  const m=$("vmsg");$("send").disabled=true;m.className="msg";m.textContent="Envoi…";
  try{
-  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,voter:clean($("voter").value),order})});
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,voter:clean($("voter").value),order:padded()})});
   const j=await r.json();
   if(!j.ok)throw 0;
   sent=true;try{localStorage.setItem("mf-sent-"+KEY,"1")}catch(e){}
@@ -166,9 +192,11 @@ function show(j){
  $("eqt").textContent="Les équipes · "+LABEL;
  if(!nv){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
  $("cnt").textContent=nv+" votant"+(nv>1?"s":"")+" : "+j.voters.join(", ");
- const avg=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]:0;
+ const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]:null;
+ const known=P.map(raw).filter(v=>v!==null),mean=known.length?known.reduce((a,b)=>a+b,0)/known.length:5.5;
+ const avg=p=>raw(p)??mean,nb=p=>(j.cnt&&j.cnt[p])||0;
  const ranked=[...P].sort((a,b)=>avg(b)-avg(a));
- $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${avg(p).toFixed(1)} pts</span></li>`).join("");
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${avg(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}</span></li>`).join("");
  const s=ranked.map(avg),half=Math.floor(N/2),total=s.reduce((a,b)=>a+b,0);let best=null;
  for(let m=1;m<(1<<N);m+=2){let c=0,sum=0;for(let i=0;i<N;i++)if(m>>i&1){c++;sum+=s[i]}
   if(c!==half)continue;const d=Math.abs(total-2*sum);if(!best||d<best.d)best={m,d,sum}}

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-foot du samedi · vote et équipes</title>
+<meta name="description" content="Classe les joueurs du mini-foot du samedi de 1 à 10 ; les équipes équilibrées sont calculées à partir des votes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--pitch:#0f5a32;--ink:light-dark(#10201a,#eef5f0);--bg:light-dark(#f4f7f2,#0d1712);--card:light-dark(#ffffff,#16241c);--mute:light-dark(#5b6b62,#9db0a5);--acc:#ffd23f;--bd:light-dark(#dfe6df,#26372d);--a:#1f9d55;--b:#2f6fdb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,a.btn{font:inherit;font-size:16px}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--pitch);color:#fff;padding:22px 16px 18px;position:relative;overflow:hidden}
+header::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border:3px solid rgba(255,255,255,.18);border-radius:50%}
+header .in{max-width:640px;margin:auto;position:relative;z-index:1}
+header h1{font-size:40px;font-weight:800}
+header p{margin:6px 0 0;opacity:.85}
+nav{display:flex;gap:8px;margin-top:14px}
+nav a{color:#fff;text-decoration:none;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);font-weight:600}
+nav a.on{background:var(--acc);color:#10201a;border-color:var(--acc)}
+main{max-width:640px;margin:auto;padding:18px 16px 60px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
+label{font-weight:600;display:block;margin-bottom:6px}
+input[type=text]{width:100%;padding:12px;border-radius:10px;border:1.5px solid var(--bd);background:var(--bg);color:var(--ink)}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+.pool{display:flex;flex-wrap:wrap;gap:8px}
+.pool button{min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--pitch);background:transparent;color:var(--ink);font-weight:600;cursor:pointer}
+.pool button:disabled{opacity:.25;cursor:default}
+ol.rank{list-style:none;margin:0;padding:0}
+ol.rank li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd)}
+ol.rank li:last-child{border:0}
+.n{width:34px;height:34px;flex:none;border-radius:50%;background:var(--pitch);color:#fff;display:grid;place-items:center;font-family:"Barlow Condensed";font-weight:800;font-size:18px}
+ol.rank li:first-child .n{background:var(--acc);color:#10201a}
+.nm{flex:1;font-weight:600}
+.empty .nm{color:var(--mute);font-weight:400}
+.ic{width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:48px;padding:10px 18px;border-radius:12px;border:0;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.go{background:var(--acc);color:#10201a;width:100%;font-size:18px}
+.alt{background:var(--bg);color:var(--ink);border:1.5px solid var(--bd)}
+.btn:disabled{opacity:.4;cursor:default}
+.msg{font-size:15px;min-height:22px;margin-top:10px}
+.ok{color:var(--a);font-weight:600}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.team{border-radius:14px;padding:16px;color:#fff}
+.team h2{font-size:26px}
+.team ul{margin:10px 0 0;padding:0;list-style:none}
+.team li{padding:6px 0;border-top:1px solid rgba(255,255,255,.25);font-weight:600;display:flex;justify-content:space-between}
+.team li span{opacity:.8;font-weight:400}
+</style>
+<header><div class="in">
+<h1 id="ttl">Mini-foot</h1>
+<p id="sub"></p>
+<nav><a href="#" id="nv">Voter</a><a href="#equipes" id="ne">Équipes</a></nav>
+</div></header>
+
+<main>
+<section id="vote">
+<div class="card">
+<label for="voter">Ton nom</label>
+<input type="text" id="voter" autocomplete="given-name" placeholder="Ex. Greg">
+<p class="hint">Ton nom sert seulement à compter un vote par personne. Ton classement n'est montré à personne.</p>
+</div>
+<div class="card">
+<label>Touche les joueurs dans l'ordre, du meilleur au moins bon</label>
+<div class="pool" id="pool"></div>
+</div>
+<div class="card">
+<label>Ton classement</label>
+<ol class="rank" id="rank"></ol>
+<div class="row"><button class="btn alt" id="reset" type="button">Recommencer</button></div>
+</div>
+<div class="card">
+<button class="btn go" id="send" type="button" disabled>Envoyer mon vote</button>
+<p class="msg" id="vmsg">Il te manque ton nom et un classement complet.</p>
+</div>
+</section>
+
+<section id="eq" hidden>
+<div class="card">
+<h2 style="font-size:28px" id="eqt">Les équipes</h2>
+<p class="hint" id="cnt">Chargement des votes…</p>
+<div class="teams" id="teams" style="margin-top:12px"></div>
+<div class="row"><button class="btn alt" id="refresh" type="button">Actualiser</button><button class="btn alt" id="copyr" type="button" disabled>Copier pour WhatsApp</button></div>
+<p class="msg" id="rmsg"></p>
+</div>
+<div class="card">
+<h2 style="font-size:24px">Classement des votes</h2>
+<p class="hint">10 points pour un 1er, 1 point pour un 10ᵉ, moyenne sur tous les votants.</p>
+<ol class="rank" id="tot" style="margin-top:8px"></ol>
+</div>
+</section>
+</main>
+
+<script>
+{
+// ---- Réglages du match ----
+const API="";            // adresse de l'application Apps Script
+const KEY="mf-2026-12-26"; // identifiant du match (une clé par samedi)
+const LABEL="Samedi 26/12 · 10h";
+const P=["Ben","Mihnea","Karim","Noaïm","Jon","Ja","Howard","Greg","Luc","Roberto"];
+// ----------------------------
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const N=P.length;
+$("ttl").textContent="Mini-foot · "+LABEL;
+$("sub").textContent="Classe les "+N+" joueurs, les équipes se font toutes seules.";
+let order=[],sent=false;
+try{const s=JSON.parse(localStorage.getItem("mf-order-"+KEY)||"[]");if(Array.isArray(s))order=s.filter(p=>P.includes(p))}catch(e){}
+try{$("voter").value=localStorage.getItem("mf-voter")||"";sent=localStorage.getItem("mf-sent-"+KEY)==="1"}catch(e){}
+const clean=s=>s.replace(/[,\n\r]/g," ").trim().slice(0,30);
+function save(){try{localStorage.setItem("mf-order-"+KEY,JSON.stringify(order));localStorage.setItem("mf-voter",$("voter").value)}catch(e){}}
+
+function draw(){
+ $("pool").innerHTML=P.map(p=>`<button type="button" data-p="${esc(p)}" ${order.includes(p)?"disabled":""}>${esc(p)}</button>`).join("");
+ $("rank").innerHTML=P.map((_,i)=>{const p=order[i];return p?`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><button class="ic" type="button" data-up="${i}" aria-label="Monter ${esc(p)}" ${i?"":"disabled"}>▲</button><button class="ic" type="button" data-rm="${i}" aria-label="Retirer ${esc(p)}">✕</button></li>`:`<li class="empty"><span class="n">${i+1}</span><span class="nm">—</span></li>`}).join("");
+ const ok=order.length===N&&clean($("voter").value).length>0;
+ $("send").disabled=!ok||!API;
+ const m=$("vmsg");m.className="msg";
+ if(!API)m.textContent="Le vote n'est pas encore ouvert.";
+ else if(ok)m.textContent=sent?"Tu as déjà voté. Si tu renvoies, ton nouveau vote remplace l'ancien.":"C'est prêt, tu peux envoyer.";
+ else m.textContent=(!clean($("voter").value)?"Il te manque ton nom. ":"")+(order.length<N?"Encore "+(N-order.length)+" joueur(s) à classer.":"");
+ save();
+}
+$("pool").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(b&&!order.includes(b.dataset.p)){order.push(b.dataset.p);draw()}});
+$("rank").addEventListener("click",e=>{const u=e.target.closest("[data-up]"),r=e.target.closest("[data-rm]");
+ if(u){const i=+u.dataset.up;[order[i-1],order[i]]=[order[i],order[i-1]];draw()}
+ if(r){order.splice(+r.dataset.rm,1);draw()}});
+$("reset").addEventListener("click",()=>{order=[];draw()});
+$("voter").addEventListener("input",draw);
+$("send").addEventListener("click",async()=>{
+ const m=$("vmsg");$("send").disabled=true;m.className="msg";m.textContent="Envoi…";
+ try{
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,voter:clean($("voter").value),order})});
+  const j=await r.json();
+  if(!j.ok)throw 0;
+  sent=true;try{localStorage.setItem("mf-sent-"+KEY,"1")}catch(e){}
+  m.className="msg ok";m.textContent="Vote enregistré, merci ! Les équipes sont dans l'onglet Équipes.";
+ }catch(e){m.textContent="L'envoi n'a pas marché. Vérifie ta connexion et réessaie.";}
+ $("send").disabled=false;
+});
+draw();
+
+// ---- Équipes ----
+let lastRes="";
+async function load(){
+ if(!API){$("cnt").textContent="Le vote n'est pas encore ouvert.";return}
+ $("cnt").textContent="Chargement des votes…";
+ try{
+  const r=await fetch(API+"?key="+encodeURIComponent(KEY));const j=await r.json();
+  show(j);
+ }catch(e){$("cnt").textContent="Impossible de charger les votes pour l'instant. Réessaie dans un moment."}
+}
+function show(j){
+ const nv=(j.voters||[]).length;
+ $("eqt").textContent="Les équipes · "+LABEL;
+ if(!nv){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
+ $("cnt").textContent=nv+" votant"+(nv>1?"s":"")+" : "+j.voters.join(", ");
+ const avg=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]:0;
+ const ranked=[...P].sort((a,b)=>avg(b)-avg(a));
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${avg(p).toFixed(1)} pts</span></li>`).join("");
+ const s=ranked.map(avg),half=Math.floor(N/2),total=s.reduce((a,b)=>a+b,0);let best=null;
+ for(let m=1;m<(1<<N);m+=2){let c=0,sum=0;for(let i=0;i<N;i++)if(m>>i&1){c++;sum+=s[i]}
+  if(c!==half)continue;const d=Math.abs(total-2*sum);if(!best||d<best.d)best={m,d,sum}}
+ const A=ranked.filter((_,i)=>best.m>>i&1),B=ranked.filter((_,i)=>!(best.m>>i&1));
+ const sa=best.sum,sb=total-best.sum;
+ const col=(t,c,arr,sc)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${sc.toFixed(1)} pts</p><ul>${arr.map(p=>`<li>${esc(p)}<span>${avg(p).toFixed(1)}</span></li>`).join("")}</ul></div>`;
+ $("teams").innerHTML=col("Équipe verte","var(--a)",A,sa)+col("Équipe bleue","var(--b)",B,sb);
+ lastRes="⚽ *Mini-foot – "+LABEL+"*\n_Équipes d'après "+nv+" vote"+(nv>1?"s":"")+"_\n\n🟢 *Verte* ("+sa.toFixed(1)+") : "+A.join(", ")+"\n🔵 *Bleue* ("+sb.toFixed(1)+") : "+B.join(", ");
+ $("copyr").disabled=false;
+}
+async function cp(t,el,okMsg){try{await navigator.clipboard.writeText(t);el.textContent=okMsg}catch(e){el.textContent="Copie impossible ici : sélectionne le texte à la main."}}
+$("refresh").addEventListener("click",load);
+$("copyr").addEventListener("click",()=>cp(lastRes,$("rmsg"),"Équipes copiées. Colle-les dans le groupe."));
+
+function route(){const r=location.hash==="#equipes";$("vote").hidden=r;$("eq").hidden=!r;$("nv").classList.toggle("on",!r);$("ne").classList.toggle("on",r);if(r)load()}
+addEventListener("hashchange",route);route();
+}
+</script>
+</body>
+</html>

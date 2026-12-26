@@ -62,6 +62,10 @@ ul.rank li:last-child{border:0}
 .hd{width:32px;height:44px;flex:none;display:grid;place-items:center;color:var(--mute);font-size:22px;cursor:grab;touch-action:none;user-select:none}
 .unk{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--mute);font-size:13px;cursor:pointer}
 .ghost{opacity:.35}
+#rank li{flex-wrap:wrap;row-gap:4px}
+#rank .nm{flex:1 1 140px;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;gap:6px;margin-left:auto}
+@media(max-width:520px){.ctl{width:100%;justify-content:flex-end}}
 .chosen{background:var(--bg);border-radius:10px}
 </style>
 <header><div class="in">
@@ -141,7 +145,7 @@ function padded(){
  return out;
 }
 function draw(){
- $("rank").innerHTML=order.map((p,i)=>`<li data-p="${esc(p)}"><span class="hd" aria-hidden="true">⠿</span><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><button class="ic" type="button" data-up="${i}" aria-label="Monter ${esc(p)}" ${i?"":"disabled"}>▲</button><button class="ic" type="button" data-dn="${i}" aria-label="Descendre ${esc(p)}" ${i<order.length-1?"":"disabled"}>▼</button><button class="unk" type="button" data-unk="${i}">Je ne connais pas</button></li>`).join("");
+ $("rank").innerHTML=order.map((p,i)=>`<li data-p="${esc(p)}"><span class="hd" aria-hidden="true">⠿</span><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="ctl"><button class="ic" type="button" data-up="${i}" aria-label="Monter ${esc(p)}" ${i?"":"disabled"}>▲</button><button class="ic" type="button" data-dn="${i}" aria-label="Descendre ${esc(p)}" ${i<order.length-1?"":"disabled"}>▼</button><button class="unk" type="button" data-unk="${i}">Je ne connais pas</button></span></li>`).join("");
  $("unkc").hidden=!unk.length;
  $("unk").innerHTML=unk.map((p,i)=>`<li><span class="nm">${esc(p)}</span><button class="unk" type="button" data-back="${i}">Remettre</button></li>`).join("");
  const named=clean($("voter").value).length>0,ok=named&&order.length>=2;

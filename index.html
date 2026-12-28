@@ -110,7 +110,7 @@ ol#rank .unk{white-space:nowrap}
 </div>
 <div class="card">
 <h2 style="font-size:24px">Classement des votes</h2>
-<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes.</p>
+<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les scores des derniers samedis.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
 </section>
@@ -182,11 +182,23 @@ $("send").addEventListener("click",async()=>{
 draw();
 
 // ---- Équipes ----
-let lastRes="";
+let lastRes="",form={};
+// Forme : après chaque match, chaque joueur prend (buts pour - buts contre) / total des buts.
+// Les matchs plus anciens comptent moins (x0,8 par match plus récent).
+async function loadForm(){
+ try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};
+  ms.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>{
+   for(const p in form)form[p]*=0.8;
+   const [ga,gb]=m.score,t=ga+gb||1,d=(ga-gb)/t;
+   m.a.forEach(p=>form[p]=(form[p]||0)+d);m.b.forEach(p=>form[p]=(form[p]||0)-d);
+  });
+ }catch(e){form={}}
+}
 async function load(){
  if(!API){$("cnt").textContent="Le vote n'est pas encore ouvert.";return}
  $("cnt").textContent="Chargement des votes…";
  try{
+  await loadForm();
   const r=await fetch(API+"?key="+encodeURIComponent(KEY));const j=await r.json();
   show(j);
  }catch(e){$("cnt").textContent="Impossible de charger les votes pour l'instant. Réessaie dans un moment."}
@@ -196,10 +208,11 @@ function show(j){
  $("eqt").textContent="Les équipes · "+LABEL;
  if(!nv){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
  $("cnt").textContent=nv+" votant"+(nv>1?"s":"")+" : "+j.voters.join(", ");
- const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]:null;
+ const fm=p=>form[p]||0,fs=p=>(fm(p)>=0?"+":"−")+Math.abs(fm(p)).toFixed(1);
+ const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]+fm(p):null;
  const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
  const ranked=[...P].filter(known).sort((a,b)=>raw(b)-raw(a)),unr=P.filter(p=>!known(p));
- $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${raw(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}</span></li>`).join("")
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${raw(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}${fm(p)?" · forme "+fs(p):""}</span></li>`).join("")
   +unr.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté</span></li>`).join("");
  // Les joueurs notés sont équilibrés sur leurs points ; ceux que personne n'a notés
  // ne reçoivent aucun point et sont répartis à parts égales entre les deux équipes.

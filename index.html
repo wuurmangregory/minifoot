@@ -121,9 +121,10 @@ ol#rank .unk{white-space:nowrap}
 {
 // ---- Réglages du match ----
 const API="https://script.google.com/macros/s/AKfycbwEh7cWmhFn_2MkiZzMb9ZSeFl3WR85f-oyk2GbtRdhGAKLs7gYNtt0Y3ZdSD2mmtGt/exec";            // adresse de l'application Apps Script
-const KEY="mf-2026-12-26"; // identifiant du match (une clé par samedi)
-const LABEL="Samedi 26/12 · 10h";
-const P=["Ben","Mihnea","Karim","Noaïm","Jon","Ja","Howard","Greg","Luc","Roberto"];
+const KEY="mf-2027-01-02"; // identifiant du match (une clé par samedi)
+const LABEL="Samedi 02/01 · 10h";
+const P=["Luc","Marcello","Noaïm","Luka","Roberto","Ja","Jon","Greg","Howard","Ben"];
+const PAST=["mf-2026-12-26"]; // votes des samedis précédents, comptés dans l'évaluation globale
 // ----------------------------
 
 const $=i=>document.getElementById(i);
@@ -199,15 +200,20 @@ async function load(){
  $("cnt").textContent="Chargement des votes…";
  try{
   await loadForm();
-  const r=await fetch(API+"?key="+encodeURIComponent(KEY));const j=await r.json();
+  const get=k=>fetch(API+"?key="+encodeURIComponent(k)).then(r=>r.json());
+  const [cur,...old]=await Promise.all([get(KEY),...PAST.map(get)]);
+  // Évaluation globale : on additionne les points et les votes de tous les samedis.
+  const j={voters:cur.voters||[],pts:{},cnt:{},hist:0};
+  for(const x of [cur,...old]){for(const p in x.pts||{})j.pts[p]=(j.pts[p]||0)+x.pts[p];for(const p in x.cnt||{})j.cnt[p]=(j.cnt[p]||0)+x.cnt[p]}
+  j.hist=old.reduce((a,x)=>a+(x.voters||[]).length,0);
   show(j);
  }catch(e){$("cnt").textContent="Impossible de charger les votes pour l'instant. Réessaie dans un moment."}
 }
 function show(j){
  const nv=(j.voters||[]).length;
  $("eqt").textContent="Les équipes · "+LABEL;
- if(!nv){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
- $("cnt").textContent=nv+" votant"+(nv>1?"s":"")+" : "+j.voters.join(", ");
+ if(!nv&&!j.hist){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
+ $("cnt").textContent=(nv?nv+" votant"+(nv>1?"s":"")+" cette semaine : "+j.voters.join(", "):"Pas encore de vote cette semaine")+(j.hist?" · + "+j.hist+" vote"+(j.hist>1?"s":"")+" des samedis précédents":"")+".";
  const fm=p=>form[p]||0,fs=p=>(fm(p)>=0?"+":"−")+Math.abs(fm(p)).toFixed(1);
  const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]+fm(p):null;
  const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
@@ -225,7 +231,7 @@ function show(j){
  const nu=arr=>arr.filter(p=>!known(p)).length;
  const col=(t,c,arr,tot)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${tot.toFixed(1)} pts${nu(arr)?" + "+nu(arr)+" non noté"+(nu(arr)>1?"s":""):""}</p><ul>${arr.map(p=>`<li>${esc(p)}<span>${known(p)?raw(p).toFixed(1):"non noté"}</span></li>`).join("")}</ul></div>`;
  $("teams").innerHTML=col("Équipe verte","var(--a)",A,sa)+col("Équipe bleue","var(--b)",B,sb);
- lastRes="⚽ *Mini-foot – "+LABEL+"*\n_Équipes d'après "+nv+" vote"+(nv>1?"s":"")+"_\n\n🟢 *Verte* ("+sa.toFixed(1)+") : "+A.join(", ")+"\n🔵 *Bleue* ("+sb.toFixed(1)+") : "+B.join(", ");
+ lastRes="⚽ *Mini-foot – "+LABEL+"*\n_Équipes d'après "+(nv+j.hist)+" vote"+(nv+j.hist>1?"s":"")+" et la forme des derniers samedis_\n\n🟢 *Verte* ("+sa.toFixed(1)+") : "+A.join(", ")+"\n🔵 *Bleue* ("+sb.toFixed(1)+") : "+B.join(", ");
  $("copyr").disabled=false;
 }
 async function cp(t,el,okMsg){try{await navigator.clipboard.writeText(t);el.textContent=okMsg}catch(e){el.textContent="Copie impossible ici : sélectionne le texte à la main."}}

@@ -120,6 +120,7 @@ ol#rank .unk{white-space:nowrap}
 <script>
 {
 // ---- Réglages du match ----
+const ADMIN=window.MF_ADMIN===true; // vue détaillée réservée à l'organisateur
 const API="https://script.google.com/macros/s/AKfycbwEh7cWmhFn_2MkiZzMb9ZSeFl3WR85f-oyk2GbtRdhGAKLs7gYNtt0Y3ZdSD2mmtGt/exec";            // adresse de l'application Apps Script
 const KEY="mf-2027-01-02"; // identifiant du match (une clé par samedi)
 const LABEL="Samedi 02/01 · 10h";
@@ -218,7 +219,7 @@ function show(j){
  const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]+fm(p):null;
  const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
  const ranked=[...P].filter(known).sort((a,b)=>raw(b)-raw(a)),unr=P.filter(p=>!known(p));
- $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${nb(p)} vote${nb(p)>1?"s":""}${fm(p)>0?" · en forme ↗":fm(p)<0?" · forme ↘":""}</span></li>`).join("")
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${ADMIN?`<b>${raw(p).toFixed(2)}</b> = votes ${(raw(p)-fm(p)).toFixed(2)} ${fs(p)} forme · `:""}${nb(p)} vote${nb(p)>1?"s":""}${!ADMIN&&fm(p)>0?" · en forme ↗":!ADMIN&&fm(p)<0?" · forme ↘":""}</span></li>`).join("")
   +unr.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté</span></li>`).join("");
  // Les joueurs notés sont équilibrés sur leurs points ; ceux que personne n'a notés
  // ne reçoivent aucun point et sont répartis à parts égales entre les deux équipes.
@@ -229,7 +230,7 @@ function show(j){
  const A=all.filter((_,i)=>best.m>>i&1),B=all.filter((_,i)=>!(best.m>>i&1));
  const sa=best.sum,sb=total-best.sum;
  const nu=arr=>arr.filter(p=>!known(p)).length;
- const col=(t,c,arr,tot)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${tot.toFixed(1)} pts</p><ul>${arr.map(p=>`<li>${esc(p)}</li>`).join("")}</ul></div>`;
+ const col=(t,c,arr,tot)=>`<div class="team" style="background:${c}"><h2>${t}</h2><p style="margin:2px 0 0;opacity:.85">${tot.toFixed(1)} pts</p><ul>${arr.map(p=>`<li>${esc(p)}${ADMIN?`<span>${known(p)?raw(p).toFixed(2):"non noté"}</span>`:""}</li>`).join("")}</ul></div>`;
  $("teams").innerHTML=col("Équipe verte","var(--a)",A,sa)+col("Équipe bleue","var(--b)",B,sb);
  lastRes="⚽ *Mini-foot – "+LABEL+"*\n_Équipes d'après "+(nv+j.hist)+" vote"+(nv+j.hist>1?"s":"")+" et la forme des derniers samedis_\n\n🟢 *Verte* ("+sa.toFixed(1)+") : "+A.join(", ")+"\n🔵 *Bleue* ("+sb.toFixed(1)+") : "+B.join(", ");
  $("copyr").disabled=false;

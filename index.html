@@ -218,7 +218,7 @@ function show(j){
  const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]+fm(p):null;
  const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
  const ranked=[...P].filter(known).sort((a,b)=>raw(b)-raw(a)),unr=P.filter(p=>!known(p));
- $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${raw(p).toFixed(1)} pts · ${nb(p)} vote${nb(p)>1?"s":""}${fm(p)?" · forme "+fs(p):""}</span></li>`).join("")
+ $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${nb(p)} vote${nb(p)>1?"s":""}${fm(p)>0?" · en forme ↗":fm(p)<0?" · forme ↘":""}</span></li>`).join("")
   +unr.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté</span></li>`).join("");
  // Les joueurs notés sont équilibrés sur leurs points ; ceux que personne n'a notés
  // ne reçoivent aucun point et sont répartis à parts égales entre les deux équipes.

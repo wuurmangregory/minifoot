@@ -125,6 +125,7 @@ const API="https://script.google.com/macros/s/AKfycbwEh7cWmhFn_2MkiZzMb9ZSeFl3WR
 const KEY="mf-2027-01-02"; // identifiant du match (une clé par samedi)
 const LABEL="Samedi 02/01 · 10h";
 const P=["Luc","Marcello","Noaïm","Luka","Roberto","Ja","Jon","Greg","Howard","Ben"];
+const DEADLINE=new Date("2027-01-02T12:00:00+01:00"); // fin du vote : samedi midi
 const PAST=["mf-2026-12-26"]; // votes des samedis précédents, comptés dans l'évaluation globale
 // ----------------------------
 
@@ -132,7 +133,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const N=P.length;
 $("ttl").textContent="Mini-foot · "+LABEL;
-$("sub").textContent="Classe les joueurs, les équipes se font toutes seules.";
+$("sub").textContent="Classe les joueurs, les équipes se font toutes seules. Vote ouvert jusqu'à samedi midi.";
 let order=[...P],unk=[],sent=false;
 try{const s=JSON.parse(localStorage.getItem("mf-v2-"+KEY)||"null");if(s&&Array.isArray(s.order)){const o=s.order.filter(p=>P.includes(p)),u=(s.unk||[]).filter(p=>P.includes(p)&&!o.includes(p));order=[...o,...P.filter(p=>!o.includes(p)&&!u.includes(p))];unk=u}}catch(e){}
 try{$("voter").value=localStorage.getItem("mf-voter")||"";sent=localStorage.getItem("mf-sent-"+KEY)==="1"}catch(e){}
@@ -151,9 +152,11 @@ function draw(){
  $("unkc").hidden=!unk.length;
  $("unk").innerHTML=unk.map((p,i)=>`<li><span class="nm">${esc(p)}</span><button class="unk" type="button" data-back="${i}">Remettre</button></li>`).join("");
  const named=clean($("voter").value).length>0,ok=named&&order.length>=2;
- $("send").disabled=!ok||!API;
+ const closed=Date.now()>=DEADLINE;
+ $("send").disabled=!ok||!API||closed;
  const m=$("vmsg");m.className="msg";
  if(!API)m.textContent="Le vote n'est pas encore ouvert.";
+ else if(closed)m.textContent="Le vote est clos depuis samedi midi. Les équipes sont dans l'onglet Équipes.";
  else if(!named)m.textContent="Il te manque ton nom.";
  else if(order.length<2)m.textContent="Classe au moins 2 joueurs.";
  else m.textContent=sent?"Tu as déjà voté. Si tu renvoies, ton nouveau vote remplace l'ancien.":"C'est prêt : vérifie ton ordre, puis envoie.";
@@ -171,6 +174,7 @@ $("voter").addEventListener("input",draw);
 if(window.Sortable)Sortable.create($("rank"),{handle:".hd",animation:150,ghostClass:"ghost",chosenClass:"chosen",
  onEnd(){order=[...$("rank").children].map(li=>li.dataset.p);draw()}});
 $("send").addEventListener("click",async()=>{
+ if(Date.now()>=DEADLINE){draw();return}
  const m=$("vmsg");$("send").disabled=true;m.className="msg";m.textContent="Envoi…";
  try{
   const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:KEY,voter:clean($("voter").value),order:padded()})});

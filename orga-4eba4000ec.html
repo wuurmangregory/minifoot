@@ -191,13 +191,15 @@ draw();
 
 // ---- Équipes ----
 let lastRes="",form={};
-// Forme : après chaque match, chaque joueur prend (buts pour - buts contre) / total des buts.
+// Forme : après chaque match, chaque joueur prend 2/3 × (buts pour - buts contre) / total des buts
+// (un 13-7 donne ±0,2).
+const FORM_K=2/3;
 // Les matchs plus anciens comptent moins (x0,8 par match plus récent).
 async function loadForm(){
  try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};
   ms.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>{
    for(const p in form)form[p]*=0.8;
-   const [ga,gb]=m.score,t=ga+gb||1,d=(ga-gb)/t;
+   const [ga,gb]=m.score,t=ga+gb||1,d=FORM_K*(ga-gb)/t;
    m.a.forEach(p=>form[p]=(form[p]||0)+d);m.b.forEach(p=>form[p]=(form[p]||0)-d);
   });
  }catch(e){form={}}

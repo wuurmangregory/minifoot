@@ -24,7 +24,7 @@ header::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;hei
 header .in{max-width:640px;margin:auto;position:relative;z-index:1}
 header h1{font-size:40px;font-weight:800}
 header p{margin:6px 0 0;opacity:.85}
-nav{display:flex;gap:8px;margin-top:14px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 nav a{color:#fff;text-decoration:none;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);font-weight:600}
 nav a.on{background:var(--acc);color:#10201a;border-color:var(--acc)}
 main{max-width:640px;margin:auto;padding:18px 16px 60px}
@@ -56,6 +56,12 @@ ol.rank li:first-child .n{background:var(--acc);color:#10201a}
 .team ul{margin:10px 0 0;padding:0;list-style:none}
 .team li{padding:6px 0;border-top:1px solid rgba(255,255,255,.25);font-weight:600;display:flex;justify-content:space-between}
 .team li span{opacity:.8;font-weight:400}
+.day h2{font-size:24px;margin-bottom:6px}
+.game{border-top:1px solid var(--bd);padding:12px 0 4px}
+.game:first-of-type{border-top:0}
+.score{font-family:"Barlow Condensed";font-weight:800;font-size:30px;line-height:1}
+.win{display:inline-block;background:var(--acc);color:#10201a;border-radius:999px;padding:2px 10px;font-weight:600;font-size:13px;margin-left:8px;vertical-align:middle}
+.wt{font-weight:600;margin:6px 0 2px}
 ul.rank{list-style:none;margin:0;padding:0}
 ul.rank li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);color:var(--mute)}
 ul.rank li:last-child{border:0}
@@ -71,7 +77,7 @@ ol#rank .unk{white-space:nowrap}
 <header><div class="in">
 <h1 id="ttl">Mini-foot</h1>
 <p id="sub"></p>
-<nav><a href="#" id="nv">Voter</a><a href="#equipes" id="ne">Équipes</a></nav>
+<nav><a href="#" id="nv">Voter</a><a href="#equipes" id="ne">Équipes</a><a href="#historique" id="nh">Historique</a></nav>
 </div></header>
 
 <main>
@@ -113,6 +119,13 @@ ol#rank .unk{white-space:nowrap}
 <p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les victoires et défaites des derniers samedis.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
+</section>
+<section id="hist" hidden>
+<div class="card">
+<h2 style="font-size:28px">Historique des matchs</h2>
+<p class="hint" id="hcnt">Chargement…</p>
+</div>
+<div id="hlist"></div>
 </section>
 </main>
 
@@ -247,7 +260,25 @@ async function cp(t,el,okMsg){try{await navigator.clipboard.writeText(t);el.text
 $("refresh").addEventListener("click",load);
 $("copyr").addEventListener("click",()=>cp(lastRes,$("rmsg"),"Équipes copiées. Colle-les dans le groupe."));
 
-function route(){const r=location.hash==="#equipes";$("vote").hidden=r;$("eq").hidden=!r;$("nv").classList.toggle("on",!r);$("ne").classList.toggle("on",r);if(r)load()}
+// ---- Historique ----
+async function loadHist(){
+ try{
+  const ms=await (await fetch("matches.json",{cache:"no-store"})).json();
+  const days={};ms.forEach(m=>(days[m.date]=days[m.date]||[]).push(m));
+  const ds=Object.keys(days).sort().reverse();
+  const fd=d=>d.split("-").reverse().join("/");
+  $("hcnt").textContent=ms.length+" match"+(ms.length>1?"s":"")+" joué"+(ms.length>1?"s":"")+" sur "+ds.length+" samedi"+(ds.length>1?"s":"")+".";
+  $("hlist").innerHTML=ds.map(d=>`<div class="card day"><h2>Samedi ${esc(fd(d))}</h2>${days[d].map((m,i)=>{
+   const [ga,gb]=m.score,aw=ga>=gb,W=aw?m.a:m.b,L=aw?m.b:m.a,hi=Math.max(ga,gb),lo=Math.min(ga,gb);
+   return `<div class="game"><div><span class="score">${hi}-${lo}</span>${ga===gb?'<span class="win">Match nul</span>':'<span class="win">Victoire</span>'}${days[d].length>1?` <span class="hint">· match ${i+1}</span>`:""}</div>
+   <p class="wt">${ga===gb?"Équipe 1":"🏆 Gagnants"} : ${W.map(esc).join(", ")}</p>
+   <p class="hint" style="margin:0 0 6px">${ga===gb?"Équipe 2":"Perdants"} : ${L.map(esc).join(", ")}</p></div>`}).join("")}</div>`).join("");
+ }catch(e){$("hcnt").textContent="Impossible de charger l'historique pour l'instant."}
+}
+function route(){const h=location.hash,v=h==="#equipes"?"eq":h==="#historique"?"hist":"vote";
+ ["vote","eq","hist"].forEach(x=>$(x).hidden=x!==v);
+ $("nv").classList.toggle("on",v==="vote");$("ne").classList.toggle("on",v==="eq");$("nh").classList.toggle("on",v==="hist");
+ if(v==="eq")load();if(v==="hist")loadHist()}
 addEventListener("hashchange",route);route();
 }
 </script>

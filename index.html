@@ -117,7 +117,7 @@ ol#rank .unk{white-space:nowrap}
 <p class="msg" id="rmsg"></p>
 </div>
 <div class="card">
-<h2 style="font-size:24px">Classement des votes</h2>
+<h2 style="font-size:24px" id="tott">Classement des votes</h2>
 <p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les victoires et défaites des derniers samedis.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
@@ -154,6 +154,7 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const N=P.length;
 $("ttl").textContent="Mini-foot · "+LABEL;
+$("tott").textContent="Classement pour le match du "+LABEL.replace("Samedi","samedi");
 $("sub").textContent="Classe les joueurs, les équipes se font toutes seules.";
 let order=[...P],unk=[],sent=false;
 try{const s=JSON.parse(localStorage.getItem("mf-v2-"+KEY)||"null");if(s&&Array.isArray(s.order)){const o=s.order.filter(p=>P.includes(p)),u=(s.unk||[]).filter(p=>P.includes(p)&&!o.includes(p));order=[...o,...P.filter(p=>!o.includes(p)&&!u.includes(p))];unk=u}}catch(e){}

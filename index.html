@@ -195,9 +195,12 @@ const FORM_K=2/3;
 // Les matchs plus anciens comptent moins (x0,8 par match plus récent).
 async function loadForm(){
  try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};
+  let day=null;
   ms.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>{
-   for(const p in form)form[p]*=0.8;
-   const [ga,gb]=m.score,t=ga+gb||1,d=FORM_K*(ga-gb)/t;
+   if(m.date!==day){for(const p in form)form[p]*=0.8;day=m.date} // un seul amortissement par samedi
+   const [ga,gb]=m.score,t=ga+gb||1;
+   // "delta" fixe la variation d'un match (ex. deux matchs le même jour à ±0,1) ; sinon elle suit l'écart de buts
+   const d=m.delta!=null?Math.sign(ga-gb)*m.delta:FORM_K*(ga-gb)/t;
    m.a.forEach(p=>form[p]=(form[p]||0)+d);m.b.forEach(p=>form[p]=(form[p]||0)-d);
   });
  }catch(e){form={}}

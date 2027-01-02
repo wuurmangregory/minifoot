@@ -1,3 +1,5 @@
 [
-  {"date": "2026-12-26", "a": ["Greg", "Noaïm", "Ja", "Roberto", "Luc"], "b": ["Ben", "Mihnea", "Jon", "Howard", "Karim"], "score": [13, 7]}
+  {"date": "2026-12-26", "a": ["Greg", "Noaïm", "Ja", "Roberto", "Luc"], "b": ["Ben", "Mihnea", "Jon", "Howard", "Karim"], "score": [13, 7]},
+  {"date": "2027-01-02", "a": ["Greg", "Noaïm", "Ja", "Luc", "Marcello"], "b": ["Luka", "Ben", "Jon", "Roberto", "Howard"], "score": [9, 5], "delta": 0.1},
+  {"date": "2027-01-02", "a": ["Greg", "Noaïm", "Roberto", "Howard", "Marcello"], "b": ["Luka", "Ben", "Jon", "Ja", "Luc"], "score": [7, 5], "delta": 0.1}
 ]

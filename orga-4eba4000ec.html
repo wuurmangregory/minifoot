@@ -111,7 +111,7 @@ ol#rank .unk{white-space:nowrap}
 </div>
 <div class="card">
 <h2 style="font-size:24px">Classement des votes</h2>
-<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les scores des derniers samedis.</p>
+<p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les victoires et défaites des derniers samedis.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
 </section>
@@ -191,18 +191,17 @@ draw();
 
 // ---- Équipes ----
 let lastRes="",form={};
-// Forme : après chaque match, chaque joueur prend 2/3 × (buts pour - buts contre) / total des buts
-// (un 13-7 donne ±0,2).
-const FORM_K=2/3;
-// Les matchs plus anciens comptent moins (x0,8 par match plus récent).
+// Forme : après chaque match, +0,2 pour chaque gagnant et -0,2 pour chaque perdant, quel que soit
+// le score (0 en cas de nul). Les matchs plus anciens comptent moins (x0,8 par samedi plus récent).
+const FORM_STEP=0.2;
 async function loadForm(){
  try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};
   let day=null;
   ms.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>{
    if(m.date!==day){for(const p in form)form[p]*=0.8;day=m.date} // un seul amortissement par samedi
    const [ga,gb]=m.score,t=ga+gb||1;
-   // "delta" fixe la variation d'un match (ex. deux matchs le même jour à ±0,1) ; sinon elle suit l'écart de buts
-   const d=m.delta!=null?Math.sign(ga-gb)*m.delta:FORM_K*(ga-gb)/t;
+   // "delta" remplace la variation habituelle pour un match (ex. deux matchs le même jour à ±0,1)
+   const d=Math.sign(ga-gb)*(m.delta!=null?m.delta:FORM_STEP);
    m.a.forEach(p=>form[p]=(form[p]||0)+d);m.b.forEach(p=>form[p]=(form[p]||0)-d);
   });
  }catch(e){form={}}

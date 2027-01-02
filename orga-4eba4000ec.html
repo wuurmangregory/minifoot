@@ -69,6 +69,8 @@ ul.rank li:last-child{border:0}
 .hd{width:32px;height:44px;flex:none;display:grid;place-items:center;color:var(--mute);font-size:22px;cursor:grab;touch-action:none;user-select:none}
 .unk{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--mute);font-size:13px;cursor:pointer}
 .ghost{opacity:.35}
+.admin #tot li,.admin #glob li{flex-wrap:wrap}
+.admin #tot .hint,.admin #glob .hint{flex-basis:100%;padding-left:44px;margin:0}
 ol#rank li{display:grid!important;grid-template-columns:32px 34px minmax(0,1fr);align-items:center;column-gap:10px;row-gap:6px}
 ol#rank .nm{font-size:19px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 ol#rank .ctl{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
@@ -120,6 +122,11 @@ ol#rank .unk{white-space:nowrap}
 <p class="hint">10 points pour le 1er, 1 point pour le dernier, moyenne sur les votants qui connaissent le joueur. Un joueur que personne n'a noté n'a aucun point : il est réparti à parts égales entre les équipes. La forme ajoute un bonus ou un malus selon les victoires et défaites des derniers samedis.</p>
 <ol class="rank" id="tot" style="margin-top:8px"></ol>
 </div>
+<div class="card">
+<h2 style="font-size:24px">Classement global de la saison</h2>
+<p class="hint">Tous les joueurs de tous les samedis, d'après l'ensemble des votes et la forme.</p>
+<ol class="rank" id="glob" style="margin-top:8px"></ol>
+</div>
 </section>
 <section id="hist" hidden>
 <div class="card">
@@ -136,6 +143,7 @@ ol#rank .unk{white-space:nowrap}
 {
 // ---- Réglages du match ----
 const ADMIN=window.MF_ADMIN===true; // vue détaillée réservée à l'organisateur
+if(ADMIN)document.body.classList.add("admin");
 const API="https://script.google.com/macros/s/AKfycbwEh7cWmhFn_2MkiZzMb9ZSeFl3WR85f-oyk2GbtRdhGAKLs7gYNtt0Y3ZdSD2mmtGt/exec";            // adresse de l'application Apps Script
 const KEY="mf-2027-01-02"; // identifiant du match (une clé par samedi)
 const LABEL="Samedi 02/01 · 14h";
@@ -203,12 +211,12 @@ $("send").addEventListener("click",async()=>{
 draw();
 
 // ---- Équipes ----
-let lastRes="",form={};
+let lastRes="",form={},rec={};
 // Forme : après chaque match, +0,2 pour chaque gagnant et -0,2 pour chaque perdant, quel que soit
 // le score (0 en cas de nul). Les matchs plus anciens comptent moins (x0,8 par samedi plus récent).
 const FORM_STEP=0.2;
 async function loadForm(){
- try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};
+ try{const r=await fetch("matches.json",{cache:"no-store"});const ms=await r.json();form={};rec={};
   let day=null;
   ms.sort((x,y)=>x.date<y.date?-1:1).forEach(m=>{
    if(m.date!==day){for(const p in form)form[p]*=0.8;day=m.date} // un seul amortissement par samedi
@@ -216,8 +224,10 @@ async function loadForm(){
    // "delta" remplace la variation habituelle pour un match (ex. deux matchs le même jour à ±0,1)
    const d=Math.sign(ga-gb)*(m.delta!=null?m.delta:FORM_STEP);
    m.a.forEach(p=>form[p]=(form[p]||0)+d);m.b.forEach(p=>form[p]=(form[p]||0)-d);
+   const st=(p,r)=>{const x=rec[p]=rec[p]||{j:0,v:0,n:0,d:0};x.j++;x[r]++};
+   m.a.forEach(p=>st(p,ga>gb?"v":ga<gb?"d":"n"));m.b.forEach(p=>st(p,gb>ga?"v":gb<ga?"d":"n"));
   });
- }catch(e){form={}}
+ }catch(e){form={};rec={}}
 }
 async function load(){
  if(!API){$("cnt").textContent="Le vote n'est pas encore ouvert.";return}
@@ -238,12 +248,18 @@ function show(j){
  $("eqt").textContent="Les équipes · "+LABEL;
  if(!nv&&!j.hist){$("cnt").textContent="Aucun vote pour l'instant.";$("teams").innerHTML="";$("tot").innerHTML="";$("copyr").disabled=true;return}
  $("cnt").textContent=(nv?nv+" votant"+(nv>1?"s":"")+" cette semaine : "+j.voters.join(", "):"Pas encore de vote cette semaine")+(j.hist?" · + "+j.hist+" vote"+(j.hist>1?"s":"")+" des samedis précédents":"")+".";
- const fm=p=>form[p]||0,fs=p=>(fm(p)>=0?"+":"−")+Math.abs(fm(p)).toFixed(1);
+ const fm=p=>form[p]||0,fs=p=>(fm(p)>=0?"+":"−")+Math.abs(fm(p)).toFixed(2);
  const raw=p=>j.cnt&&j.cnt[p]?j.pts[p]/j.cnt[p]+fm(p):null;
  const nb=p=>(j.cnt&&j.cnt[p])||0,sc=p=>raw(p)??0,known=p=>raw(p)!==null;
  const ranked=[...P].filter(known).sort((a,b)=>raw(b)-raw(a)),unr=P.filter(p=>!known(p));
  $("tot").innerHTML=ranked.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${ADMIN?`<b>${raw(p).toFixed(2)}</b> = votes ${(raw(p)-fm(p)).toFixed(2)} ${fs(p)} forme · `:""}${nb(p)} vote${nb(p)>1?"s":""}${!ADMIN&&fm(p)>0?" · en forme ↗":!ADMIN&&fm(p)<0?" · forme ↘":""}</span></li>`).join("")
   +unr.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté</span></li>`).join("");
+ {const names=[...new Set([...Object.keys(j.cnt||{}),...Object.keys(rec)])].filter(p=>p!=="?");
+  const gk=names.filter(known).sort((a,b)=>raw(b)-raw(a)),gu=names.filter(p=>!known(p)).sort();
+  const mj=p=>{const x=rec[p];return x?x.j+" match"+(x.j>1?"s":""):"pas encore joué"};
+  const vnd=p=>{const x=rec[p];return x?`${x.v}V ${x.n}N ${x.d}D`:"0 match"};
+  $("glob").innerHTML=gk.map((p,i)=>`<li><span class="n">${i+1}</span><span class="nm">${esc(p)}</span><span class="hint">${ADMIN?`<b>${raw(p).toFixed(2)}</b> = votes ${(raw(p)-fm(p)).toFixed(2)} ${fs(p)} forme · ${nb(p)} vote${nb(p)>1?"s":""} · ${vnd(p)}`:`${mj(p)}${fm(p)>0?" · en forme ↗":fm(p)<0?" · forme ↘":""}`}</span></li>`).join("")
+   +gu.map(p=>`<li class="empty"><span class="n">–</span><span class="nm">${esc(p)}</span><span class="hint">pas noté${ADMIN?" · "+vnd(p)+(fm(p)?" · forme "+fs(p):""):""}</span></li>`).join("");}
  // Les joueurs notés sont équilibrés sur leurs points ; ceux que personne n'a notés
  // ne reçoivent aucun point et sont répartis à parts égales entre les deux équipes.
  const all=[...ranked,...unr],s=all.map(sc),isU=all.map(p=>!known(p)),half=Math.floor(N/2),total=s.reduce((a,b)=>a+b,0);
